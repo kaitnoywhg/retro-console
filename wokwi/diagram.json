@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "author": "Anonymous maker",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-breadboard", "id": "bb1", "top": -108.6, "left": -160.4, "attrs": {} },
+    { "type": "wokwi-breadboard", "id": "bb2", "top": 102.6, "left": -160.4, "attrs": {} },
+    { "type": "wokwi-arduino-nano", "id": "nano", "top": -52.8, "left": -144.5, "attrs": {} },
+    {
+      "type": "board-ssd1306",
+      "id": "oled1",
+      "top": -54.46,
+      "left": 134.63,
+      "attrs": { "i2cAddress": "0x3c" }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": -112.8,
+      "left": 289.8,
+      "attrs": { "volume": "0.1" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_up",
+      "top": 145,
+      "left": 40,
+      "attrs": { "color": "green", "key": "ArrowUp" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_down",
+      "top": 225,
+      "left": 40,
+      "attrs": { "color": "green", "key": "ArrowDown" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_left",
+      "top": 185,
+      "left": -40,
+      "attrs": { "color": "white", "key": "ArrowLeft" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_right",
+      "top": 185,
+      "left": 120,
+      "attrs": { "color": "white", "key": "ArrowRight" }
+    }
+  ],
+  "connections": [
+    [ "oled1:VCC", "nano:5V", "red", [ "v0" ] ],
+    [ "oled1:GND", "nano:GND.1", "black", [ "v0" ] ],
+    [ "oled1:SCL", "nano:A5", "yellow", [ "v0" ] ],
+    [ "oled1:SDA", "nano:A4", "blue", [ "v0" ] ],
+    [ "bz1:2", "nano:8", "magenta", [ "v0" ] ],
+    [ "bz1:1", "nano:GND.1", "black", [ "v0" ] ],
+
+    [ "btn_up:1.l", "nano:GND.1", "black", [ "v0" ] ],
+    [ "btn_down:1.l", "nano:GND.1", "black", [ "v0" ] ],
+    [ "btn_left:1.l", "nano:GND.1", "black", [ "v0" ] ],
+    [ "btn_right:1.l", "nano:GND.1", "black", [ "v0" ] ],
+
+    [ "btn_up:2.r", "nano:2", "cyan", [ "v0" ] ],
+    [ "btn_down:2.r", "nano:3", "purple", [ "v0" ] ],
+    [ "btn_left:2.r", "nano:4", "orange", [ "v0" ] ],
+    [ "btn_right:2.r", "nano:5", "green", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
+
