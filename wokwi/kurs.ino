@@ -17,6 +17,8 @@ int eggX = 0;
 int eggY = 0;
 bool eggActive = false;
 int score = 0;
+int lives = 3;
+bool gameOver = false;
 
 unsigned long TimerforEgg = 0;
 unsigned long TimerforDisplay = 0;
@@ -56,6 +58,20 @@ void setup() {
 }
 
 void loop() {
+  if (gameOver) {
+    display.clearDisplay();
+    display.setTextSize(2);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(8, 12);
+    display.print("GAME OVER!");
+    display.setTextSize(1);
+    display.setCursor(24, 42);
+    display.print("Score: ");
+    display.print(score);
+    display.display();
+    return;
+  }
+  
   bool curUp = digitalRead(PIN_BTN_UP);
   bool curDown = digitalRead(PIN_BTN_DOWN);
   bool curLeft = digitalRead(PIN_BTN_LEFT);
@@ -102,6 +118,11 @@ void loop() {
 
   if (eggY > 64) {
     eggActive = false;
+    lives--;
+    if (lives <= 0) {
+      lives = 0;
+      gameOver = true;
+    }
   }
 
   // 3. Проверка ловли яйца
