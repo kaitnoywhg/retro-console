@@ -16,6 +16,7 @@ int floorY[3] = {50, 30, 10}; // 0.0 в левом верхнем углу
 int eggX = 0;
 int eggY = 0;
 bool eggActive = false;
+int score = 0;
 
 unsigned long TimerforEgg = 0;
 unsigned long TimerforDisplay = 0;
@@ -108,6 +109,7 @@ void loop() {
     if (eggY >= floorY[wolfFloor] - 2 && eggY <= floorY[wolfFloor] + 8 &&
         eggX >= wolfX - 3 && eggX <= wolfX + 10) {
       eggActive = false;
+      score++;
       tone(PIN_BUZZER, 1000, 100);
     }
   }
@@ -116,6 +118,11 @@ void loop() {
   if (millis() - TimerforDisplay > 35) {
     TimerforDisplay = millis();
     display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0);
+    display.print("Score:");
+    display.print(score);
     display.drawLine(0, 28, 127, 28, SSD1306_WHITE); // верхняя полка
     display.drawLine(0, 48, 127, 48, SSD1306_WHITE); // нижняя полка
     
