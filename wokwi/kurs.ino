@@ -35,6 +35,8 @@ bool eggWaiting = false;
 int score = 0;
 int lives = 3;
 bool gameOver = false;
+bool gameOverDrawn = false;
+bool waitButtonsRelease = false;
 int level = 1;
 int eggsThisLevel = 0;
 
@@ -54,9 +56,50 @@ bool lastRight = HIGH;
 Adafruit_SSD1306 display(128, 64, &Wire, -1);
 
 
+bool anyButtonPressed() {
+  return digitalRead(PIN_BTN_UP) == LOW ||
+         digitalRead(PIN_BTN_DOWN) == LOW ||
+         digitalRead(PIN_BTN_LEFT) == LOW ||
+         digitalRead(PIN_BTN_RIGHT) == LOW;
+}
+
+
+void resetGame() {
+  score = 0;
+  lives = 3;
+  level = 1;
+  eggsThisLevel = 0;
+
+  wolfX = 50;
+  wolfFloor = 0;
+
+  eggActive = false;
+  eggWaiting = false;
+  eggY = 0;
+  dropType = DROP_NORMAL;
+
+  lastUp = digitalRead(PIN_BTN_UP);
+  lastDown = digitalRead(PIN_BTN_DOWN);
+  lastLeft = digitalRead(PIN_BTN_LEFT);
+  lastRight = digitalRead(PIN_BTN_RIGHT);
+
+  unsigned long now = millis();
+  TimerforEgg = now;
+  TimerforDisplay = now;
+  TimerforMove = now;
+  TimerforSpawn = now;
+
+  gameOver = false;
+  gameOverDrawn = false;
+  waitButtonsRelease = false;
+}
+
+
 void triggerGameOver() {
   lives = 0;
   gameOver = true;
+  gameOverDrawn = false;
+  waitButtonsRelease = true;
   if (score > highScore) {
     highScore = score;
     EEPROM.put(EEPROM_HIGH_SCORE_ADDR, highScore);
@@ -81,21 +124,35 @@ void drawScreen() {
 
 
 void drawGameOverScreen() {
-  if (gameOver) {
+  if (!gameOverDrawn) {
+    gameOverDrawn = true;
     display.clearDisplay();
     display.setTextSize(2);
     display.setTextColor(SSD1306_WHITE);
-    display.setCursor(8, 10);
+    display.setCursor(8, 4);
     display.print("GAME OVER!");
     display.setTextSize(1);
-    display.setCursor(20, 36);
+    display.setCursor(20, 26);
     display.print("Score: ");
     display.print(score);
-    display.setCursor(20, 48);
+    display.setCursor(20, 38);
     display.print("Best: ");
     display.print(highScore);
+    display.setCursor(20, 50);
+    display.print("Press btn");
     display.display();
+  }
+
+  if (waitButtonsRelease) {
+    if (!anyButtonPressed()) {
+      waitButtonsRelease = false;
+    }
     return;
+  }
+
+  if (anyButtonPressed()) {
+    delay(150);
+    resetGame();
   }
 }
 
@@ -289,10 +346,7 @@ void setup() {
   delay(500);
 
   // Ждем нажатия любой кнопки для старта
-  while (digitalRead(PIN_BTN_UP) == HIGH &&
-         digitalRead(PIN_BTN_DOWN) == HIGH &&
-         digitalRead(PIN_BTN_LEFT) == HIGH &&
-         digitalRead(PIN_BTN_RIGHT) == HIGH) {
+  while (!anyButtonPressed()) {
   }
   delay(200); // небольшая пауза после старта, чтобы первое нажатие не сдвинуло волка
 }
