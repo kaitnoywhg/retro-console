@@ -1,61 +1,70 @@
-#include <Wire.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
-#include <EEPROM.h>
+#include <Wire.h> // для I2C
+#include <Adafruit_GFX.h> // для графики
+#include <Adafruit_SSD1306.h> // для контроллера SSD1306
+#include <EEPROM.h> // для сохр рекордов
 
 
-#define PIN_BTN_UP 2
-#define PIN_BTN_DOWN 3
-#define PIN_BTN_LEFT 4
-#define PIN_BTN_RIGHT 5
-#define PIN_BUZZER 8
+#define PIN_BTN_UP 2 // перейти на этаж выше
+#define PIN_BTN_DOWN 3 // перейти на этаж ниже
+#define PIN_BTN_LEFT 4 // движение влево
+#define PIN_BTN_RIGHT 5 // двидение вправо
+#define PIN_BUZZER 8 // звук
 
 
+// типы объектов (яйца)
 enum DropType {
-  DROP_NORMAL = 0,
-  DROP_GOLD = 1,
-  DROP_BOMB = 2
+  DROP_NORMAL = 0, // обычное
+  DROP_GOLD = 1, // золотое
+  DROP_BOMB = 2 // бомба
 };
 
 
-int dropType = DROP_NORMAL;
-int highScore = 0;
-const int EEPROM_HIGH_SCORE_ADDR = 0;
+int dropType = DROP_NORMAL; // тип активного объекта
+int highScore = 0; // лучший результат
+const int EEPROM_HIGH_SCORE_ADDR = 0; // адрес начиная с которого лежит лучший результат
 
 
+// начальное расположение волка
 int wolfX = 50;
 int wolfFloor = 0; // этаж от 0 до 2 (всего 3 шт)
 int floorY[3] = {50, 30, 10}; // 0.0 в левом верхнем углу
 
 
+// состояние падающего объекта
 int eggX = 0;
 int eggY = 0;
-bool eggActive = false;
-bool eggWaiting = false;
+bool eggActive = false; // true - если яйцо летит
+bool eggWaiting = false; // true - если идет пауза перед спавном нового яйца
+
+
+// счетчики
 int score = 0;
 int lives = 3;
 bool gameOver = false;
-bool gameOverDrawn = false;
-bool waitButtonsRelease = false;
+bool gameOverDrawn = false; // защита от лишней перерисовки GAME OVER на каждом кадре
+bool waitButtonsRelease = false; // ждем отпускания кнопок после проигрыша, чтобы не рестартнуть случайно
 int level = 1;
-int eggsThisLevel = 0;
+int eggsThisLevel = 0; // кол-во пойманных яиц
 
 
-unsigned long TimerforEgg = 0;
-unsigned long TimerforDisplay = 0;
-unsigned long TimerforMove = 0;
-unsigned long TimerforSpawn = 0;
+// метки времени
+unsigned long TimerforEgg = 0; // последний шаг падения объекта
+unsigned long TimerforDisplay = 0; // последнее обновление игрового экрана
+unsigned long TimerforMove = 0; // последний шаг движения волка по горизонтали
+unsigned long TimerforSpawn = 0; // старт паузы перед появлением следующего объекта
 
 
+// предыдущ состояния кнопок
 bool lastUp = HIGH;
 bool lastDown = HIGH;
 bool lastLeft = HIGH;
 bool lastRight = HIGH;
 
 
-Adafruit_SSD1306 display(128, 64, &Wire, -1);
+Adafruit_SSD1306 display(128, 64, &Wire, -1); // объект дисплея
 
 
+// ф-ция проверки нажатия хотя б одной кнопки
 bool anyButtonPressed() {
   return digitalRead(PIN_BTN_UP) == LOW ||
          digitalRead(PIN_BTN_DOWN) == LOW ||
@@ -64,6 +73,7 @@ bool anyButtonPressed() {
 }
 
 
+// ф-ция сброса состояния раунда для новой игры
 void resetGame() {
   score = 0;
   lives = 3;
@@ -78,11 +88,13 @@ void resetGame() {
   eggY = 0;
   dropType = DROP_NORMAL;
 
+  // синх прошлых сост кнопок с текущими (чтобы не было ложных срабатываний)
   lastUp = digitalRead(PIN_BTN_UP);
   lastDown = digitalRead(PIN_BTN_DOWN);
   lastLeft = digitalRead(PIN_BTN_LEFT);
   lastRight = digitalRead(PIN_BTN_RIGHT);
-
+  
+  // перезапукаем все таймеры
   unsigned long now = millis();
   TimerforEgg = now;
   TimerforDisplay = now;
@@ -95,20 +107,22 @@ void resetGame() {
 }
 
 
+// ф-ция перевода игры в состояние GAME OVER с сохр нового рекорда
 void triggerGameOver() {
   lives = 0;
   gameOver = true;
-  gameOverDrawn = false;
-  waitButtonsRelease = true;
+  gameOverDrawn = false; // разрешаем один раз нарисовать экран поражения
+  waitButtonsRelease = true; // но сначала ждем, пока игрок отпустит кнопки
   if (score > highScore) {
     highScore = score;
-    EEPROM.put(EEPROM_HIGH_SCORE_ADDR, highScore);
+    EEPROM.put(EEPROM_HIGH_SCORE_ADDR, highScore); // делаем запись тольк при новом рекорде
     Serial.print("Saved Best: ");
     Serial.println(highScore);
   }
 }
 
 
+// ф-ция отрисовки стартового экрана
 void drawScreen() {
   display.clearDisplay();
   display.setTextSize(2);
@@ -123,6 +137,7 @@ void drawScreen() {
 }
 
 
+// ф-ция отрисовки экрана GAME OVER + обработка рестарта игры по нажатию кнопки
 void drawGameOverScreen() {
   if (!gameOverDrawn) {
     gameOverDrawn = true;
@@ -143,6 +158,7 @@ void drawGameOverScreen() {
     display.display();
   }
 
+  // защита от случайного рестарта
   if (waitButtonsRelease) {
     if (!anyButtonPressed()) {
       waitButtonsRelease = false;
@@ -150,6 +166,7 @@ void drawGameOverScreen() {
     return;
   }
 
+  // новое нажатие = запуск новой игры
   if (anyButtonPressed()) {
     delay(150);
     resetGame();
@@ -157,29 +174,33 @@ void drawGameOverScreen() {
 }
 
 
+// ф-ция чтения кнопок и управления волком
 void handleInput() {
   bool curUp = digitalRead(PIN_BTN_UP);
   bool curDown = digitalRead(PIN_BTN_DOWN);
   bool curLeft = digitalRead(PIN_BTN_LEFT);
   bool curRight = digitalRead(PIN_BTN_RIGHT);
 
+  // движение влево
   if (curLeft == LOW && (lastLeft == HIGH || millis() - TimerforMove > 120)) {
     wolfX -= 10;
     if (wolfX < 0) wolfX = 0;
     TimerforMove = millis();
   }
-
+  
+  // движене вправо
   if (curRight == LOW && (lastRight == HIGH || millis() - TimerforMove > 120)) {
     wolfX += 10;
     if (wolfX > 118) wolfX = 118;
     TimerforMove = millis();
   }
 
+  // движение на этаж выше
   if (curUp == LOW && lastUp == HIGH) {
     if (wolfFloor < 2) wolfFloor++;
   }
 
-  
+  // движение на этаж ниже
   if (curDown == LOW && lastDown == HIGH) {
     if (wolfFloor > 0) wolfFloor--;
   }
@@ -191,19 +212,25 @@ void handleInput() {
 }
 
 
-void spawnEggs() { // Появление яйца
+// ф-ция появления яйца
+void spawnEggs() {
+  // считаем задержку в знаковом long, чтобы избежать переполнения unsigned long при больших уровнях
   long rawSpawn = 600L - (long)(level - 1) * 80L;
   unsigned long spawnDelay = (rawSpawn < 150L) ? 150UL : (unsigned long)rawSpawn;
   
   if (!eggActive) {
-    if (!eggWaiting) {  
+    if (!eggWaiting) {
+      // начинаем отсчет паузы между объектами
       eggWaiting = true;  
       TimerforSpawn = millis();  
-    } else if (millis() - TimerforSpawn >= spawnDelay) {  
+    } else if (millis() - TimerforSpawn >= spawnDelay) {
+      // выпускаем новый объект
       eggWaiting = false;  
       eggActive = true;
       eggX = random(10, 118);
       eggY = 0;
+
+      // вероятности: 65% обычное, 20% золотое, 15% бомба
       int roll = random(1, 101);
       if (roll <= 65) {
         dropType = DROP_NORMAL;
@@ -218,24 +245,28 @@ void spawnEggs() { // Появление яйца
 }
 
 
+// ф-ция управления яйцом
 void updateEggs() {
   if (!eggActive) {
     spawnEggs();
     return;
   }
 
+  // скорость падения растет с уровнем
   long rawStep = 50L - (long)(level - 1) * 10L;
   unsigned long eggStepDelay = (rawStep < 15L) ? 15UL : (unsigned long)rawStep;
 
+  // таймер падения яйца
   if (eggActive && millis() - TimerforEgg > eggStepDelay) {
     eggY += 2;
     TimerforEgg = millis();
   }
 
+  // яйцо улетело за нижнюю рамку
   if (eggActive && eggY > 64) {
     eggActive = false;
     if (dropType == DROP_NORMAL || dropType == DROP_GOLD) {
-      lives--;
+      lives--; // теряем жизнь за проспук яйца
       if (lives <= 0) {
         triggerGameOver();
       }
@@ -244,7 +275,8 @@ void updateEggs() {
 }
 
 
-void checkCatch() { // Проверка ловли яйца 
+// ф-ция проверки ловли яйца 
+void checkCatch() {
   if (!eggActive) {
     return;
   }
@@ -268,6 +300,8 @@ void checkCatch() { // Проверка ловли яйца
           triggerGameOver();
         }
       }
+      
+      // повышаем уровень через каждые 5 яиц
       if (eggsThisLevel >= 5) {
         level++;
         eggsThisLevel = 0;
@@ -277,6 +311,7 @@ void checkCatch() { // Проверка ловли яйца
 }
 
 
+// ф-ция отрисовки яйца в зависимости от его типа
 void drawEggs() {
   if (!eggActive) {
     return;
@@ -284,11 +319,14 @@ void drawEggs() {
 
   if (eggActive) {
       if (dropType == DROP_NORMAL) {
+        // просто круг
         display.fillCircle(eggX, eggY, 3, SSD1306_WHITE);
       } else if (dropType == DROP_GOLD) {
+        // контур + центр
         display.drawCircle(eggX, eggY, 4, SSD1306_WHITE);
         display.fillCircle(eggX, eggY, 2, SSD1306_WHITE);
       } else if (dropType == DROP_BOMB) {
+        // крестик
         display.drawLine(eggX - 3, eggY - 3, eggX + 3, eggY + 3, SSD1306_WHITE);
         display.drawLine(eggX - 3, eggY + 3, eggX + 3, eggY - 3, SSD1306_WHITE);
       }
@@ -296,6 +334,7 @@ void drawEggs() {
 }
 
 
+// ф-ция отрисовки игрового экрана
 void gamePlayScreen() {
   if (millis() - TimerforDisplay <= 35) {
     return;
@@ -318,14 +357,15 @@ void gamePlayScreen() {
   display.drawLine(0, 48, 127, 48, SSD1306_WHITE); // нижняя полка
   
   drawEggs();
-  display.fillRect(wolfX, floorY[wolfFloor], 10, 8, SSD1306_WHITE);
+  display.fillRect(wolfX, floorY[wolfFloor], 10, 8, SSD1306_WHITE); // волк
   display.display();
 }
 
 
+// ф-ция инийиализации железа
 void setup() {
   randomSeed(analogRead(A0));
-  Wire.begin();
+  Wire.begin(); // запуск I2C
   pinMode(PIN_BTN_UP, INPUT_PULLUP);
   pinMode(PIN_BTN_DOWN, INPUT_PULLUP);
   pinMode(PIN_BTN_LEFT, INPUT_PULLUP);
@@ -333,7 +373,7 @@ void setup() {
   pinMode(PIN_BUZZER, OUTPUT);
 
   display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
-  EEPROM.get(EEPROM_HIGH_SCORE_ADDR, highScore);
+  EEPROM.get(EEPROM_HIGH_SCORE_ADDR, highScore); // читаем рекорд
   if (highScore < 0 || highScore > 9999) {
     highScore = 0;
   }
@@ -345,13 +385,13 @@ void setup() {
   drawScreen();
   delay(500);
 
-  // Ждем нажатия любой кнопки для старта
+  // ждем нажатия любой кнопки для старта
   while (!anyButtonPressed()) {
   }
   delay(200); // небольшая пауза после старта, чтобы первое нажатие не сдвинуло волка
 }
 
-
+// ф-ция главного игрового цикла
 void loop() {
   if (gameOver) {
     drawGameOverScreen();
