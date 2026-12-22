@@ -357,7 +357,18 @@ void gamePlayScreen() {
   display.drawLine(0, 48, 127, 48, SSD1306_WHITE); // нижняя полка
   
   drawEggs();
-  display.fillRect(wolfX, floorY[wolfFloor], 10, 8, SSD1306_WHITE); // волк
+  // cпрайт волка 10 x 8, занимающий прежнюю область прямоугольника
+  static const uint8_t wolfBitmap[] PROGMEM = {
+    0x02, 0x80,  // ......#.#.
+    0x03, 0x80,  // ......###.
+    0x86, 0xC0,  // #....##.##
+    0xCF, 0xC0,  // ##..######
+    0x7F, 0x00,  // .#######..
+    0x3F, 0x00,  // ..######..
+    0x2A, 0x00,  // ..#.#.#...
+    0x33, 0x00,  // ..##..##..
+  };
+  display.drawBitmap(wolfX, floorY[wolfFloor], wolfBitmap, 10, 8, SSD1306_WHITE); // волк
   display.display();
 }
 
